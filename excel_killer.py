@@ -21,13 +21,13 @@ if "microsoft" in a.release:
     exit(1)
 
 # Header!
-print("Excel Killer, Version 1.0.1 Deriviative Update Successfully Loaded.")
+print("Excel Killer, Version 1.1.0 Native Graphing Update Successfully Loaded.")
 print("Your OS is: " + a.sysname + " version " + a.release)
 
 # Version function.
 def ek_version():
-    print("1.0.1 Deriviative Update")
-    return "1.0.1"
+    print("1.1.0 Native Graphing Update")
+    return "1.1.0"
 
 # General plotter. Quite complex.
 def general_function_plotter(functions,labels,xamount,title,xtitle,ytitle,filename,startingx=0,graphcolors=['blue','red','orange','green','teal'],markers=["o","+"],linestyles=["-","-","-","-","-"],dividefactor=1,legend=False,show=False):
@@ -119,34 +119,36 @@ def scatter_plotter(xarray,yarray,labels,title,xtitle,ytitle,filename,graphcolor
 
 # Xlsx exporter. Needs 3D array (top level: worksheet, and the 2d array inside is rows and columns)
 # Supports images too. Needs an array (one for each worksheet).
+# Doesn't need to export anymore since version 1.1.0, but is there for backwards-compatibility.
 def xlsx_exporter(hypernestedarray,filename,images=None,fractions=False):
     # print(hypernestedarray)
     # Create workbook
     xlsxwriterworkbook = xlsxwriter.Workbook(filename)
     # Create worksheets and populate them
     for i in range(len(hypernestedarray)):
+        # Make the worksheet
         worksheet = xlsxwriterworkbook.add_worksheet()
+        # Then, get the number of columns, add 1, and then convert it to base 26.
+        maxdigitarray = base_converter(len(hypernestedarray[i]) + 1,26)
+        # Define actual max column letters.  
+        maxcolumnletters = ""
+        # Convert it to letters
+        for digit in maxdigitarray:
+            # Convert to ascii (adding 65 suffices since capital A is 65), and then append that to the columnletters.
+            maxcolumnletters = maxcolumnletters + chr(digit + 65)
         # Check if images is not none
         if images != None:
-            # Then, get the number of columns, add 1, and then convert it to base 26.
-            digitarray = base_converter(len(hypernestedarray[i]) + 1,26)
-            # Define actual column letters.  
-            columnletters = ""
-            # Convert it to letters
-            for digit in digitarray:
-                # Convert to ascii (adding 65 suffices since capital A is 65), and then append that to the columnletters.
-                columnletters = columnletters + chr(digit + 65)
             # Then, add the image
             try:
                 # Grab the image data
                 # Firstly, open file in binary mode
                 file = open(images[i], 'rb')
                 # Then, grab the data.
-                imagedata = data = BytesIO(file.read())
+                imagedata = date = BytesIO(file.read())
                 # Then, just close the file
                 file.close()
                 # Actually insert image.
-                worksheet.insert_image(columnletters + '2', images[i], {'image_data': imagedata, 'x_scale': 1.25, 'y_scale': 1.25})
+                worksheet.insert_image(maxcolumnletters + '2', images[i], {'image_data': imagedata, 'x_scale': 1.25, 'y_scale': 1.25})
             except IndexError:
                 # Do nothing, it's meant to skip.
                 pass
@@ -170,8 +172,10 @@ def xlsx_exporter(hypernestedarray,filename,images=None,fractions=False):
                 # Column numbers start from 1, so just add 1 to k.
                 # print("Writing to: " + columnletters + str(k + 1))
                 worksheet.write(columnletters + str(k + 1), hypernestedarray[i][j][k])
-        # CLose the workbook FINALLY
-        xlsxwriterworkbook.close()
+        # Have the sheet autofit
+        worksheet.autofit()
+    # Return the workbook, and maxcolumnletters + 2
+    return [xlsxwriterworkbook, maxcolumnletters + '2']
 
 # Base converter from base 10. Outputs an array, but the array's "digits" are formatted in base 10 (so you need extra logic to convert it, so for example you would need to use chr() or something for base 16). Is a recursive function.
 def base_converter(number,newbase,digitarray=None):
@@ -328,3 +332,52 @@ def int_convert(array2d):
 #print(columnarray)
 # Numerical deriviative test (works!)
 #print(numerical_deriviative(columnarray[0],columnarray[1]))
+
+# Excel: Add graph (native)
+# This is an alternative for matplotlib. That way excel fans won't scream at you because your graph is different. Checkmate!
+# Also, it does need the 2d array but it's just to get some indices. Array is in array[row][column]
+# Based on: https://www.geeksforgeeks.org/python/python-plotting-scatter-charts-in-excel-sheet-using-xlsxwriter-module/
+def add_native_excel_graph(workbook, where_to_insert, graph_type, array2d, which_sheet_has_data, which_sheet, which_row, has_header, title=None, x_name=None, y_name=None, legend=False, marker_type="diamond",color="Blue"):
+    # Create the graph
+    native_graph = workbook.add_chart({'type': graph_type}) 
+    # Make it the excel-style graph.
+    # native_graph.set_style(11)
+    # Actually add the data. The data is in the form
+    # [sheetname, first_row, first_col, last_row, last_col]. 
+    # Check if there is a header
+    if has_header:
+        # Add with the header (this will be the legend)
+        native_graph.add_series({ 
+            'name':       [which_sheet_has_data, 0, which_row], 
+            'categories': [which_sheet_has_data, 1, 0, len(array2d[0]) - 1, 0], 
+            'values':     [which_sheet_has_data, 1, which_row, len(array2d[0]) - 1, which_row],
+            'marker':     {'type': marker_type, 'size': 12, 'fill': {'color': color}, 'line': {'color': color}},
+        })
+    else:
+        # Add without the header
+        native_graph.add_series({
+            'categories': [which_sheet_has_data, 0, 0, len(array2d[0])- 1, 0],
+            'values':     [which_sheet_has_data, 0, which_row, len(array2d[0]), which_row],
+            'marker':     {'type': marker_type, 'size': 12, 'fill': {'color': color}, 'line': {'color': 'color'}},
+        })
+
+    # Check if you need the legend
+    if legend:
+        # Format the legend
+        native_graph.set_legend({'position':'right','font': {'name':'Inter','size': 11}})
+    else:
+        # Disable legend
+        native_graph.set_legend({'none':True})
+    # Add titles
+    # Main title
+    native_graph.set_title({'name': title, 'name_font':{'name':'Inter', 'size': 20}})
+      
+    # Set X-axis title
+    native_graph.set_x_axis({'name': x_name, 'name_font':{'name':'Inter', 'size': 12}}) 
+      
+    # Set Y-axis title 
+    native_graph.set_y_axis({'name': y_name, 'name_font':{'name':'Inter', 'size': 12}})
+    
+    # Actually insert it into the worksheet.
+    workbook.get_worksheet_by_name(which_sheet).insert_chart(where_to_insert, native_graph, {'x_scale': 2, 'y_scale': 2})
+        
